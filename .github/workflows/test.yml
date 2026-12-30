@@ -1,0 +1,25 @@
+name: Action smoke test
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Create a small local fixture
+        run: |
+          mkdir sample
+          echo '{"dependencies":{"pqstamp":"0.2.0"}}' > sample/package.json
+          echo '{"signing":{"algorithm":"ML-DSA-65"}}' > sample/pqstamp.json
+      - id: inventory
+        uses: ./
+        with:
+          directory: sample
+      - name: Check JSON output
+        env:
+          REPORT: ${{ steps.inventory.outputs.report }}
+        run: node -e "const r=JSON.parse(process.env.REPORT); if(r.reviewCount!==2 || !r.findings.some(x=>x.item==='ML-DSA')) process.exit(1)"
